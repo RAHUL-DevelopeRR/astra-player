@@ -1,0 +1,10 @@
+version: "3.9"
+
+services:
+  astra-batch:
+    build: .
+    volumes:
+      - ./media:/media        # Mount your media folder
+      - ./output:/output      # Mount output folder
+    # Example: generate subtitles for a video
+    # docker compose run astra-batch /media/video.mp4 --output /output/video.srt
