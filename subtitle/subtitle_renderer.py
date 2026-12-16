@@ -18,9 +18,8 @@ Features:
 from __future__ import annotations
 
 from PySide6.QtCore import (
-    Qt, QTimer, QPropertyAnimation, QEasingCurve, Property, QRectF,
+    Qt, QPropertyAnimation, QEasingCurve,
 )
-from PySide6.QtGui import QFont, QColor, QPainter, QPen, QBrush, QFontMetrics
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QLabel, QGraphicsOpacityEffect
 
 from astra_player.subtitle.dsrt_writer import DsrtCue
@@ -38,6 +37,7 @@ class SubtitleLabel(QLabel):
         self._config = get_config()
 
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setTextFormat(Qt.TextFormat.PlainText)
         self.setWordWrap(True)
 
         # Opacity effect for fade animations
@@ -63,6 +63,10 @@ class SubtitleLabel(QLabel):
                 font-weight: 500;
             }}
         """)
+
+    def heightForWidth(self, width: int) -> int:
+        """Measure wrapping at the width used by the centered layout."""
+        return super().heightForWidth(min(width, self.sizeHint().width()))
 
     def set_font_size(self, size: int) -> None:
         """Update font size dynamically."""
@@ -103,6 +107,7 @@ class TranslationLabel(QLabel):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setTextFormat(Qt.TextFormat.PlainText)
         self.setWordWrap(True)
 
         self.setStyleSheet("""
@@ -219,7 +224,7 @@ class SubtitleRenderer(QWidget):
         self._current_cue = None
         self._current_language = None
 
-        self._fade_out(self._subtitle_label)
+        self._subtitle_label.hide()
         self._event_label.hide()
         self._translation_label.hide()
 

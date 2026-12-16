@@ -13,16 +13,16 @@ result seeks the player to that timestamp.
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal, Slot
-from PySide6.QtGui import QFont, QColor
+from bisect import bisect_right
+
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QPushButton, QTabWidget,
-    QScrollArea, QFrame, QSplitter,
 )
 
-from astra_player.subtitle.dsrt_writer import DsrtCue, DsrtFile
-from astra_player.events.event_index import EventIndex, TimeRange
+from astra_player.subtitle.dsrt_writer import DsrtCue
+from astra_player.events.event_index import TimeRange
 from astra_player.events.search_engine import SearchEngine, SearchResult
 from astra_player.utils.logger import get_logger
 
@@ -107,7 +107,11 @@ class TranscriptPanel(QWidget):
         layout.addWidget(header)
 
         # List
+        self._starts = []
         self._list = QListWidget()
+        self._list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._list.setWordWrap(True)
+        self._list.setTextElideMode(Qt.TextElideMode.ElideNone)
         self._list.setStyleSheet("""
             QListWidget {
                 background-color: #0F0F23;
@@ -130,16 +134,18 @@ class TranscriptPanel(QWidget):
         self._list.itemClicked.connect(self._on_item_clicked)
         layout.addWidget(self._list)
 
-        self._current_highlight: int = -1
 
     def add_cue(self, cue: DsrtCue) -> None:
         """Add a transcript cue to the list."""
         if cue.text.strip():
             item = TranscriptListItem(cue)
-            self._list.addItem(item)
+            index = bisect_right(self._starts, cue.start)
+            self._starts.insert(index, cue.start)
+            self._list.insertItem(index, item)
 
     def clear(self) -> None:
         """Clear all transcript entries."""
+        self._starts.clear()
         self._list.clear()
 
     def highlight_at(self, time_sec: float) -> None:
@@ -148,15 +154,14 @@ class TranscriptPanel(QWidget):
         Args:
             time_sec: Current playback time.
         """
-        for i in range(self._list.count()):
-            item = self._list.item(i)
-            if isinstance(item, TranscriptListItem):
-                if item.cue.is_active_at(time_sec):
-                    if self._current_highlight != i:
-                        self._list.setCurrentRow(i)
-                        self._list.scrollToItem(item)
-                        self._current_highlight = i
-                    return
+        i = bisect_right(self._starts,time_sec)-1
+        item = self._list.item(i) if i>=0 else None
+        if item is None or not item.cue.is_active_at(time_sec):
+            self._list.clearSelection()
+        elif not item.isSelected():
+            self._list.setCurrentRow(i)
+            item.setSelected(True)
+            self._list.scrollToItem(item)
 
     def _on_item_clicked(self, item: QListWidgetItem) -> None:
         if isinstance(item, TranscriptListItem):
@@ -186,7 +191,11 @@ class EventsPanel(QWidget):
         """)
         layout.addWidget(header)
 
+        self._starts = []
         self._list = QListWidget()
+        self._list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._list.setWordWrap(True)
+        self._list.setTextElideMode(Qt.TextElideMode.ElideNone)
         self._list.setStyleSheet("""
             QListWidget {
                 background-color: #0F0F23;
@@ -209,9 +218,12 @@ class EventsPanel(QWidget):
     def add_event(self, event_name: str, time_range: TimeRange) -> None:
         """Add an audio event entry."""
         item = EventListItem(event_name, time_range)
-        self._list.addItem(item)
+        index = bisect_right(self._starts,time_range.start)
+        self._starts.insert(index,time_range.start)
+        self._list.insertItem(index,item)
 
     def clear(self) -> None:
+        self._starts.clear()
         self._list.clear()
 
     def _on_item_clicked(self, item: QListWidgetItem) -> None:
@@ -406,6 +418,8 @@ class SidebarWidget(QWidget):
     def add_cue(self, cue: DsrtCue) -> None:
         """Add a cue to the transcript panel."""
         self._transcript_panel.add_cue(cue)
+        for label in cue.events:
+            self._events_panel.add_event(label,TimeRange(cue.start,cue.end))
 
     def highlight_at(self, time_sec: float) -> None:
         """Highlight active cue in transcript."""

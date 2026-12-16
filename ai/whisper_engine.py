@@ -18,8 +18,10 @@ Features:
 from __future__ import annotations
 
 import threading
+from pathlib import Path
+from astra_player.utils.config import _MODEL_CACHE_DIR
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any
 
 import numpy as np
 
@@ -124,19 +126,24 @@ class WhisperEngine:
                 # Determine device
                 device = self._config.device
                 if device == "auto":
-                    try:
-                        import torch
-                        device = "cuda" if torch.cuda.is_available() else "cpu"
-                    except ImportError:
-                        device = "cpu"
+                    from ctranslate2 import get_cuda_device_count
+                    device = "cuda" if get_cuda_device_count() else "cpu"
 
                 compute_type = self._config.compute_type
                 if device == "cpu" and compute_type not in ("int8", "float32"):
                     compute_type = "int8"
 
+                model = Path(self._config.model_size).expanduser()
+                if not model.is_absolute():
+                    model = _MODEL_CACHE_DIR / model
+                for name in ("model.bin", "config.json", "tokenizer.json"):
+                    if not (model / name).is_file():
+                        raise FileNotFoundError(f"Missing {model / name}. Run scripts/prepare_models.py first.")
+                if model.name.endswith(".en") and self._config.language != "en":
+                    raise ValueError("Choose a multilingual Whisper model for this language")
                 with PerfTimer("whisper_model_load"):
                     self._model = WhisperModel(
-                        self._config.model_size,
+                        str(model), local_files_only=True, cpu_threads=2,
                         device=device,
                         compute_type=compute_type,
                     )
@@ -150,8 +157,7 @@ class WhisperEngine:
 
             except Exception as exc:
                 logger.error("Failed to load Whisper model: %s", exc)
-                self._available = False
-                return False
+                raise
 
     def transcribe(self, chunk: AudioChunk) -> list[TranscriptSegment]:
         """Transcribe an audio chunk into text segments.
@@ -170,7 +176,7 @@ class WhisperEngine:
 
         if not self._loaded:
             if not self.load_model():
-                return []
+                raise RuntimeError("Whisper unavailable")
 
         segments: list[TranscriptSegment] = []
 
@@ -181,7 +187,11 @@ class WhisperEngine:
                         chunk.waveform,
                         language=self._config.language,
                         beam_size=self._config.beam_size,
+                        # Lumina INSTANT profile avoids expensive resampling on music.
+                        temperature=0.0, best_of=1,
+                        max_new_tokens=min(400, max(64, int(chunk.duration_sec * 16))),
                         vad_filter=self._config.vad_filter,
+                        vad_parameters={"min_speech_duration_ms": 300, "min_silence_duration_ms": 400, "speech_pad_ms": 160},
                         word_timestamps=self._config.word_timestamps,
                         condition_on_previous_text=self._config.condition_on_previous_text,
                     )
@@ -198,7 +208,7 @@ class WhisperEngine:
                         if seg.words:
                             for w in seg.words:
                                 words.append(TranscriptWord(
-                                    word=w.word.strip(),
+                                    word=w.word,
                                     start_sec=chunk.timestamp_start + w.start,
                                     end_sec=chunk.timestamp_start + w.end,
                                     probability=w.probability,
@@ -232,6 +242,7 @@ class WhisperEngine:
                     "Whisper inference failed for chunk %d: %s",
                     chunk.chunk_id, exc,
                 )
+                raise
 
         return segments
 
@@ -264,7 +275,6 @@ class WhisperEngine:
 
         with self._lock:
             try:
-                from faster_whisper import WhisperModel
 
                 # Use first 30 seconds max for detection
                 sample = waveform[:16000 * 30] if len(waveform) > 16000 * 30 else waveform

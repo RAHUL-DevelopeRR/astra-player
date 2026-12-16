@@ -21,6 +21,8 @@ Docker:
 from __future__ import annotations
 
 import argparse
+from math import ceil
+from astra_player.pipeline.captions import CaptionAnalyzer
 import sys
 import time
 from pathlib import Path
@@ -28,14 +30,10 @@ from pathlib import Path
 from astra_player.utils.logger import setup_logging, get_logger
 from astra_player.utils.config import get_config, APP_NAME
 from astra_player.core.media_engine import (
-    probe_media, is_supported, ALL_MEDIA_EXTENSIONS,
+    probe_media, is_supported,
 )
-from astra_player.audio.audio_extractor import AudioExtractor
-from astra_player.ai.whisper_engine import WhisperEngine
-from astra_player.ai.yamnet_engine import YAMNetEngine
 from astra_player.ai.translator_engine import TranslatorEngine
-from astra_player.subtitle.dsrt_writer import DsrtFile, DsrtCue, create_dsrt_from_segments
-from astra_player.events.event_index import EventIndex
+from astra_player.subtitle.dsrt_writer import DsrtFile
 
 logger = get_logger("batch")
 
@@ -45,7 +43,7 @@ def process_file(
     output_path: Path | None = None,
     language: str | None = None,
     translate_to: str | None = None,
-    model_size: str = "base",
+    model_size: str = "tiny.en",
     enable_events: bool = True,
 ) -> Path:
     """Process a single media file and generate subtitles.
@@ -53,7 +51,7 @@ def process_file(
     Args:
         file_path: Input media file.
         output_path: Output subtitle file (.srt or .dsrt). Auto-generated if None.
-        language: Force source language (None = auto-detect).
+        language: Force source language (None = configured language).
         translate_to: Target translation language (None = no translation).
         model_size: Whisper model size.
         enable_events: Enable YAMNet event detection.
@@ -74,13 +72,7 @@ def process_file(
     if language:
         config.whisper.language = language
 
-    whisper = WhisperEngine(config.whisper)
-    whisper.load_model()
-
-    # Configure YAMNet
-    yamnet = YAMNetEngine(config.yamnet) if enable_events else None
-    if yamnet:
-        yamnet.load_model()
+    config.yamnet.enabled = enable_events
 
     # Configure translator
     translator = None
@@ -91,45 +83,14 @@ def process_file(
         translator.initialize()
 
     # Extract and process audio
-    extractor = AudioExtractor()
-    extractor.configure(str(file_path), info.duration_sec)
-
-    all_segments = []
-    all_events = []
-    chunk_count = 0
-
-    logger.info("  Extracting and transcribing audio...")
-
-    while not extractor.is_complete:
-        chunks = extractor.extract_chunks_ahead(
-            extractor._next_chunk_start, max_chunks=5
-        )
-        if not chunks:
-            break
-
-        for chunk in chunks:
-            chunk_count += 1
-
-            # Whisper transcription
-            segments = whisper.transcribe(chunk)
-            all_segments.extend(segments)
-
-            # YAMNet event detection
-            if yamnet:
-                event_result = yamnet.classify(chunk)
-                all_events.append(event_result)
-
-            progress = extractor.progress * 100
-            seg_count = len(segments)
-            logger.info(
-                "  Chunk %d: [%.1f-%.1fs] %d segments (%.0f%% done)",
-                chunk_count, chunk.timestamp_start, chunk.timestamp_end,
-                seg_count, progress,
-            )
-
-    # Build DSRT file
-    dsrt_path = file_path.with_suffix(".dsrt")
-    dsrt = create_dsrt_from_segments(all_segments, all_events, dsrt_path)
+    analyzer = CaptionAnalyzer(config)
+    dsrt = DsrtFile()
+    chunk_count = ceil(info.duration_sec / config.audio.chunk_duration_sec)
+    try:
+        for index in range(chunk_count):
+            dsrt.commit_chunk(index, analyzer.analyze(info,index))
+    finally:
+        analyzer.close()
 
     # Translate if requested
     if translator and translate_to:
@@ -138,7 +99,7 @@ def process_file(
             translated = translator.translate_text(cue.text, cue.language, translate_to)
             if translated != cue.text:
                 cue.translation[translate_to] = translated
-        dsrt.save()
+    dsrt.save(file_path.with_suffix(".dsrt"))
 
     # Determine output format
     if output_path is None:
@@ -156,11 +117,6 @@ def process_file(
         "  Done: %d cues, %d chunks in %.1fs -> %s",
         cue_count, chunk_count, elapsed, output_path.name,
     )
-
-    # Cleanup
-    whisper.unload()
-    if yamnet:
-        yamnet.unload()
 
     return output_path
 
@@ -181,7 +137,7 @@ def main() -> int:
     )
     parser.add_argument(
         "--language", "-l",
-        help="Force source language code (e.g. en, ta, ja). Default: auto-detect",
+        help="Force source language code (e.g. en, ta, ja). Default: configured language",
     )
     parser.add_argument(
         "--translate", "-t",
@@ -189,9 +145,9 @@ def main() -> int:
     )
     parser.add_argument(
         "--model", "-m",
-        default="base",
-        choices=["tiny", "base", "small", "medium", "large-v3"],
-        help="Whisper model size (default: base)",
+        default=get_config().whisper.model_size,
+        choices=["tiny.en","base.en","small.en","tiny", "base", "small", "medium", "large-v3"],
+        help="Whisper model size (default: tiny.en)",
     )
     parser.add_argument(
         "--no-events",

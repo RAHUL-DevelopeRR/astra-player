@@ -119,16 +119,9 @@ class TranslatorEngine:
                 return True
 
             try:
-                import argostranslate.package as pkg
                 import argostranslate.translate as translate
 
                 with PerfTimer("argos_init"):
-                    # Update package index
-                    try:
-                        pkg.update_package_index()
-                    except Exception:
-                        logger.debug("Could not update Argos package index (offline mode)")
-
                     # Discover installed packages
                     installed = translate.get_installed_languages()
                     lang_codes = {lang.code: lang for lang in installed}

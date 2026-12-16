@@ -6,5 +6,6 @@ services:
     volumes:
       - ./media:/media        # Mount your media folder
       - ./output:/output      # Mount output folder
+      - ${HOME}/.astra_player/cache/models:/root/.astra_player/cache/models:ro
     # Example: generate subtitles for a video
     # docker compose run astra-batch /media/video.mp4 --output /output/video.srt

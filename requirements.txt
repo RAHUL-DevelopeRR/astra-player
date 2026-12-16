@@ -1,26 +1,4 @@
-# Astra Player - Dependencies
-
-# -- GUI Framework --
-PySide6>=6.6.0
-
-# -- Audio Processing --
-numpy>=1.24.0
-soundfile>=0.12.0
-librosa>=0.10.0
-
-# -- Speech Recognition --
-faster-whisper>=1.0.0
-
-# -- Audio Event Detection --
-tensorflow>=2.14.0
-tensorflow-hub>=0.15.0
-
-# -- Translation --
-argostranslate>=1.9.0
-
-# -- Video Processing --
-ffmpeg-python>=0.2.0
-
-# -- Optional: GPU Acceleration --
-# torch>=2.1.0           # Uncomment for CUDA support
-# ctranslate2>=4.0.0     # Faster Whisper backend
+PySide6>=6.8,<7
+numpy>=1.24
+faster-whisper>=1.1
+ai-edge-litert>=1.2

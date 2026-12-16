@@ -31,15 +31,16 @@ Layout:
 """
 
 from __future__ import annotations
+from typing import Any
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer, Slot
-from PySide6.QtGui import QAction, QKeySequence, QIcon, QFont
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QSplitter,
     QPushButton, QSlider, QLabel, QComboBox, QFileDialog,
-    QMenuBar, QMenu, QStatusBar, QToolBar, QFrame,
+    QStatusBar, QFrame,
 )
 
 from astra_player.core.playback_controller import PlaybackController, PlaybackState
@@ -250,6 +251,17 @@ class PlaybackControls(QWidget):
         self._speed_combo.currentTextChanged.connect(self._on_speed_changed)
         layout.addWidget(self._speed_combo)
 
+        self.cc = QPushButton("CC")
+        self.cc.setToolTip("Offline captions and sound descriptions")
+        self.cc.setCheckable(True)
+        self.cc.setEnabled(False)
+        self.cc.setStyleSheet(btn_style + """
+            QPushButton:checked { background: #00BCD4; color: #071421; border-radius: 5px; }
+            QPushButton:disabled { color: #607D8B; }
+            QPushButton[loading="true"] { background: #465768; color: white; }
+        """)
+        layout.addWidget(self.cc)
+
         # Track seeking state
         self._is_seeking = False
 
@@ -372,7 +384,7 @@ class MainWindow(QMainWindow):
         self._pipeline_feed_timer.timeout.connect(self._feed_pipeline)
 
         self._stats_timer = QTimer(self)
-        self._stats_timer.setInterval(2000)
+        self._stats_timer.setInterval(250)
         self._stats_timer.timeout.connect(self._update_status)
 
         logger.info("Main window initialized")
@@ -510,16 +522,17 @@ class MainWindow(QMainWindow):
         self.setStatusBar(self._status_bar)
 
         self._status_label = QLabel("Ready")
+        self._status_label.setStyleSheet("color: #C0D8E4; padding-left: 8px;")
         self._status_bar.addWidget(self._status_label)
 
         self._pipeline_label = QLabel("")
+        self._pipeline_label.setStyleSheet("color: #A7C6D6;")
         self._status_bar.addPermanentWidget(self._pipeline_label)
 
     def _setup_shortcuts(self) -> None:
         """Configure keyboard shortcuts."""
         shortcuts = {
             Qt.Key.Key_Space: self._playback.toggle_play_pause,
-            Qt.Key.Key_F: self._toggle_fullscreen,
             Qt.Key.Key_Escape: self._exit_fullscreen,
         }
 
@@ -575,12 +588,12 @@ class MainWindow(QMainWindow):
             lambda sec: self._playback.seek(int(sec * 1000))
         )
 
+        self._playback.seeked.connect(self._pipeline.on_seek)
+        self._controls.cc.toggled.connect(self._toggle_cc)
         # Pipeline signals
         self._pipeline.subtitle_ready.connect(self._on_subtitle_ready)
         self._pipeline.scene_detected.connect(self._on_scenes_detected)
-        self._pipeline.pipeline_error.connect(
-            lambda msg: self._status_label.setText(f"Pipeline error: {msg}")
-        )
+        self._pipeline.pipeline_error.connect(self._pipeline_error)
 
     # ─── File operations ─────────────────────────────────────────────────
 
@@ -616,12 +629,7 @@ class MainWindow(QMainWindow):
         logger.info("Loading: %s", file_path)
         self._status_label.setText(f"Loading {Path(file_path).name}...")
 
-        # Reset UI
-        self._sidebar.clear_all()
-
-        success = self._playback.load_file(file_path)
-        if success:
-            self._video_widget.show_video()
+        self._playback.load_file(file_path)
 
     def _update_recent_menu(self) -> None:
         """Update the recent files submenu."""
@@ -650,26 +658,14 @@ class MainWindow(QMainWindow):
             f"{media_info.format_name}"
         )
 
-        # Setup timeline
+        self._stop_pipeline()
+        self._sidebar.clear_all()
+        self._video_widget.show_video()
         self._timeline.set_duration(media_info.duration_sec)
-
-        # Initialize pipeline
         self._pipeline.initialize_for_media(media_info)
-
-        # Load existing cues into sidebar
-        if self._pipeline.dsrt_file:
-            for cue in self._pipeline.dsrt_file.cues:
-                self._sidebar.add_cue(cue)
-
-        # Setup search
-        if self._pipeline.search_engine:
-            self._sidebar.set_search_engine(self._pipeline.search_engine)
-
-        # Update recent menu
+        self._controls.cc.setEnabled(media_info.has_audio and media_info.duration_sec > 0)
+        self._sidebar.set_search_engine(self._pipeline.search_engine)
         self._update_recent_menu()
-
-        # Auto-start pipeline and playback
-        self._start_pipeline()
         self._playback.play()
 
     def _on_media_error(self, message: str) -> None:
@@ -681,17 +677,12 @@ class MainWindow(QMainWindow):
         self._sidebar.highlight_at(position_sec)
 
     def _on_state_changed(self, state: PlaybackState) -> None:
-        if state == PlaybackState.PLAYING:
-            self._subtitle_timer.start()
-            self._pipeline_feed_timer.start()
-            self._stats_timer.start()
-        elif state == PlaybackState.PAUSED:
-            self._subtitle_timer.stop()
-            self._pipeline_feed_timer.stop()
-        elif state == PlaybackState.STOPPED:
-            self._subtitle_timer.stop()
-            self._pipeline_feed_timer.stop()
-            self._stats_timer.stop()
+        if state in (PlaybackState.PLAYING, PlaybackState.PAUSED):
+            self._feed_pipeline()
+        elif state in (PlaybackState.STOPPED,PlaybackState.LOADING,PlaybackState.ERROR):
+            self._stop_pipeline()
+            if state != PlaybackState.STOPPED:
+                self._controls.cc.setEnabled(False)
 
     def _on_subtitle_ready(self, cue: DsrtCue) -> None:
         """Handle new subtitle cue from pipeline."""
@@ -709,23 +700,48 @@ class MainWindow(QMainWindow):
 
     # ─── Pipeline control ────────────────────────────────────────────────
 
-    def _start_pipeline(self) -> None:
-        """Start the AI processing pipeline."""
-        self._pipeline.start()
-        self._pipeline_feed_timer.start()
-        self._stats_timer.start()
-        self._status_label.setText("AI pipeline running...")
+    def _start_pipeline(self):
+        if self._controls.cc.isEnabled():
+            self._controls.cc.setChecked(True)
 
-    def _stop_pipeline(self) -> None:
-        """Stop the AI pipeline."""
-        self._pipeline.stop()
-        self._pipeline_feed_timer.stop()
-        self._status_label.setText("AI pipeline stopped")
+    def _stop_pipeline(self):
+        self._controls.cc.setChecked(False)
 
-    def _feed_pipeline(self) -> None:
-        """Feed current position to pipeline for ahead-of-playback processing."""
-        if self._playback.is_playing:
-            self._pipeline.feed_position(self._playback.position_sec)
+    def _pipeline_error(self, message):
+        if not self._pipeline.is_active:
+            self._stop_pipeline()
+        self._status_label.setText(f"AI error: {message}")
+
+    def _toggle_cc(self, enabled):
+        if enabled:
+            self._pipeline.enable_cc(self._playback.position_sec,self._playback.is_paused)
+            if not self._pipeline.is_active:
+                return
+            self._pipeline_feed_timer.start()
+            self._stats_timer.start()
+            self._subtitle_timer.start()
+            self._update_status()
+        else:
+            self._pipeline.disable_cc()
+            self._pipeline_feed_timer.stop()
+            self._stats_timer.stop()
+            self._subtitle_timer.stop()
+            self._timeline.set_buffer(0)
+            self._pipeline_label.clear()
+            self._set_loading(False)
+            self._status_label.setText("CC off")
+        self._update_subtitle()
+
+    def _set_loading(self, loading):
+        button = self._controls.cc
+        if button.property("loading") != loading:
+            button.setProperty("loading",loading)
+            button.style().unpolish(button)
+            button.style().polish(button)
+
+    def _feed_pipeline(self):
+        if self._pipeline.is_active:
+            self._pipeline.feed_position(self._playback.position_sec,self._playback.is_paused)
 
     def _update_subtitle(self) -> None:
         """Update the subtitle overlay with the active cue."""
@@ -796,6 +812,11 @@ class MainWindow(QMainWindow):
         """Update status bar with pipeline statistics."""
         if self._pipeline.is_active:
             stats = self._pipeline.get_pipeline_stats()
+            end = stats["buffered_until"]
+            self._timeline.set_buffer(end)
+            ahead = max(0,end-self._playback.position_sec)
+            self._set_loading(ahead == 0)
+            self._status_label.setText(f"CC • {ahead:.0f}s ready" if ahead else "Preparing captions…")
             progress = stats.get("extraction_progress", 0) * 100
             cues = stats.get("dsrt_cues", 0)
             words = stats.get("indexed_words", 0)

@@ -15,11 +15,11 @@ Responsibilities:
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from enum import Enum, auto
 from pathlib import Path
-from typing import Optional
 
-from PySide6.QtCore import QObject, QUrl, Signal, Slot, QTimer
+from PySide6.QtCore import Qt, QObject, QUrl, Signal, Slot, QTimer
 from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
 
 from astra_player.core.media_engine import MediaInfo, probe_media, is_supported
@@ -57,7 +57,9 @@ class PlaybackController(QObject):
     duration_changed = Signal(int)      # ms
     media_loaded = Signal(object)       # MediaInfo
     media_error = Signal(str)
+    _probed = Signal(object)
     volume_changed = Signal(int)
+    seeked = Signal(float)
     rate_changed = Signal(float)
     playlist_advanced = Signal(int)
 
@@ -65,6 +67,10 @@ class PlaybackController(QObject):
         super().__init__(parent)
 
         self._config = get_config()
+
+        self._probes = ThreadPoolExecutor(max_workers=1,thread_name_prefix="ffprobe")
+        self._pending = None
+        self._probed.connect(self._accept_probe,Qt.ConnectionType.QueuedConnection)
 
         # Qt Multimedia components
         self._player = QMediaPlayer(self)
@@ -186,31 +192,31 @@ class PlaybackController(QObject):
             self.media_error.emit(f"Unsupported format: {path.suffix}")
             return False
 
+        self.stop()
         self._set_state(PlaybackState.LOADING)
+        self._media_info = None
+        self._pending = self._probes.submit(probe_media,path)
+        self._pending.add_done_callback(self._notify_probe)
+        return True
 
+    def _notify_probe(self, future):
+        if self._pending is future:
+            self._probed.emit(future)
+
+    def _accept_probe(self, future):
+        if self._pending is not future:
+            return
+        self._pending = None
         try:
-            self._media_info = probe_media(path)
-            logger.info(
-                "Loaded: %s | %.1fs | %s",
-                path.name,
-                self._media_info.duration_sec,
-                self._media_info.format_name,
-            )
+            self._media_info = future.result()
         except Exception as exc:
-            logger.error("Failed to probe %s: %s", path, exc)
-            self._media_info = None
             self._set_state(PlaybackState.ERROR)
             self.media_error.emit(str(exc))
-            return False
-
-        # Set Qt source
-        self._player.setSource(QUrl.fromLocalFile(str(path)))
-
-        # Update config
-        self._config.add_recent_file(str(path))
-
+            return
+        path = str(self._media_info.file_path)
+        self._player.setSource(QUrl.fromLocalFile(path))
+        self._config.add_recent_file(path)
         self.media_loaded.emit(self._media_info)
-        return True
 
     def load_playlist(self, file_paths: list[str | Path]) -> None:
         """Load multiple files as a playlist.
@@ -231,7 +237,7 @@ class PlaybackController(QObject):
     @Slot()
     def play(self) -> None:
         """Start or resume playback."""
-        if self._player.source().isEmpty():
+        if self._pending or self._player.source().isEmpty():
             logger.warning("No media loaded")
             return
         self._player.play()
@@ -254,6 +260,10 @@ class PlaybackController(QObject):
     @Slot()
     def stop(self) -> None:
         """Stop playback and reset position."""
+        if self._pending:
+            pending, self._pending = self._pending, None
+            pending.cancel()
+            self._set_state(PlaybackState.STOPPED)
         self._player.stop()
         self._position_timer.stop()
 
@@ -266,6 +276,8 @@ class PlaybackController(QObject):
         """
         clamped = max(0, min(position_ms, self.duration_ms))
         self._player.setPosition(clamped)
+        self.seeked.emit(clamped / 1000)
+        self.position_changed.emit(clamped)
         logger.debug("Seek → %d ms", clamped)
 
     def seek_relative(self, delta_ms: int) -> None:
@@ -325,7 +337,6 @@ class PlaybackController(QObject):
         success = self.load_file(self._playlist[self._playlist_index])
         if success:
             self.playlist_advanced.emit(self._playlist_index)
-            self.play()
         return success
 
     def previous_track(self) -> bool:
@@ -340,7 +351,6 @@ class PlaybackController(QObject):
         success = self.load_file(self._playlist[self._playlist_index])
         if success:
             self.playlist_advanced.emit(self._playlist_index)
-            self.play()
         return success
 
     # ─── Internal signal handlers ────────────────────────────────────────
@@ -400,5 +410,7 @@ class PlaybackController(QObject):
     def cleanup(self) -> None:
         """Release resources before shutdown."""
         self._position_timer.stop()
+        self._pending = None
+        self._probes.shutdown(wait=False,cancel_futures=True)
         self._player.stop()
         logger.info("Playback controller cleaned up")

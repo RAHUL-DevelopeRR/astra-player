@@ -19,15 +19,16 @@ Color scheme:
 """
 
 from __future__ import annotations
+from typing import Any
 
 from PySide6.QtCore import Qt, Signal, QRectF, QPointF
 from PySide6.QtGui import (
     QPainter, QColor, QPen, QBrush, QMouseEvent, QPaintEvent,
-    QLinearGradient, QFont,
+    QLinearGradient,
 )
 from PySide6.QtWidgets import QWidget, QToolTip
 
-from astra_player.events.event_index import EventIndex, TimeRange
+from astra_player.events.event_index import EventIndex
 from astra_player.core.media_engine import SceneBoundary
 from astra_player.utils.logger import get_logger
 
@@ -76,6 +77,7 @@ class TimelineWidget(QWidget):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMouseTracking(True)
 
+        self._buffer = 0
         self._duration_sec: float = 0.0
         self._position_sec: float = 0.0
         self._event_index: EventIndex | None = None
@@ -91,7 +93,13 @@ class TimelineWidget(QWidget):
         Args:
             duration_sec: Total duration in seconds.
         """
+        self._segments.clear()
+        self._scenes.clear()
         self._duration_sec = duration_sec
+        self.update()
+
+    def set_buffer(self,end):
+        self._buffer = end
         self.update()
 
     def set_position(self, position_sec: float) -> None:
@@ -184,6 +192,9 @@ class TimelineWidget(QWidget):
         bar_top = 8
         bar_height = h - 16
 
+        if self._buffer > self._position_sec:
+            left = self._time_to_x(self._position_sec)
+            painter.fillRect(QRectF(left, 2, self._time_to_x(self._buffer)-left, 4), QColor("#4DD0E1"))
         # Draw event segments
         for start, end, event_name in self._segments:
             x1 = self._time_to_x(start)
@@ -226,6 +237,7 @@ class TimelineWidget(QWidget):
             painter.setPen(hover_pen)
             painter.drawLine(int(hover_x), 0, int(hover_x), h)
 
+        painter.setBrush(Qt.BrushStyle.NoBrush)
         # Border
         painter.setPen(QPen(QColor("#37474F"), 1))
         painter.drawRect(0, 0, w - 1, h - 1)

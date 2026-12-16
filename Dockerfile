@@ -17,6 +17,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # -- Application code --
 COPY . .
+RUN pip install --no-deps .
 
 # -- Default: run headless batch subtitle generator --
 ENTRYPOINT ["python", "-m", "astra_player.batch"]

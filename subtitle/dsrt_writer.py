@@ -19,9 +19,11 @@ File format:
 from __future__ import annotations
 
 import json
-import os
+import hashlib
+from bisect import bisect_left, bisect_right
+from operator import attrgetter
 import threading
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -123,6 +125,9 @@ class DsrtFile:
         self._cues: list[DsrtCue] = []
         self._lock = threading.RLock()
         self._sorted = True
+        self.completed: set[int] = set()
+        self._window = []
+        self._center = -float("inf")
 
         if self._path and self._path.exists():
             self._load_from_file()
@@ -154,20 +159,34 @@ class DsrtFile:
             return
 
         with self._lock:
+            self.completed.clear()
             self._cues.clear()
             try:
-                with open(self._path, "r", encoding="utf-8") as f:
+                pending = []
+                journal = self._path.suffix == ".journal"
+                with open(self._path, "rb") as f:
                     for line_num, line in enumerate(f, 1):
                         line = line.strip()
                         if not line:
                             continue
                         try:
                             data = json.loads(line)
-                            self._cues.append(DsrtCue.from_dict(data))
-                        except (json.JSONDecodeError, KeyError) as exc:
-                            logger.warning(
-                                "Invalid DSRT line %d: %s", line_num, exc
-                            )
+                            if "completed" in data:
+                                index = int(data["completed"])
+                                count = int(data.get("count",len(pending)))
+                                if index not in self.completed and 0 <= count <= len(pending):
+                                    batch = pending[-count:] if count else []
+                                    if all(c.chunk_id == index for c in batch):
+                                        self._cues.extend(batch)
+                                        self.completed.add(index)
+                                pending.clear()
+                            elif journal:
+                                pending.append(DsrtCue.from_dict(data))
+                            else:
+                                self._cues.append(DsrtCue.from_dict(data))
+                        except (ValueError, KeyError, TypeError) as exc:
+                            pending.clear()
+                            logger.warning("Invalid DSRT line %d: %s", line_num, exc)
 
                 self._sort_cues()
                 logger.info("Loaded %d cues from %s", len(self._cues), self._path.name)
@@ -197,6 +216,22 @@ class DsrtFile:
 
         logger.info("Saved %d cues → %s", len(self._cues), target.name)
         return target
+
+    def commit_chunk(self, index: int, cues: list[DsrtCue]) -> None:
+        """The last record commits the chunk, including chunks with no speech."""
+        with self._lock:
+            if index in self.completed:
+                return
+            if self._path:
+                self._path.parent.mkdir(parents=True, exist_ok=True)
+                with self._path.open("a", encoding="utf8") as stream:
+                    # A leading newline isolates a partial record after an interrupted write.
+                    lines = [cue.to_json() for cue in cues]
+                    lines.append(json.dumps({"completed": index, "count":len(cues)}))
+                    stream.write("\n" + "\n".join(lines) + "\n")
+            self._cues.extend(cues)
+            self._sorted = False
+            self.completed.add(index)
 
     def append_cue(self, cue: DsrtCue) -> None:
         """Append a single cue (streaming write).
@@ -250,22 +285,17 @@ class DsrtFile:
             if not self._sorted:
                 self._sort_cues()
 
-            # Binary search for the cue that starts at or before time_sec
-            lo, hi = 0, len(self._cues) - 1
-            result: DsrtCue | None = None
-
-            while lo <= hi:
-                mid = (lo + hi) // 2
-                cue = self._cues[mid]
-
-                if cue.start <= time_sec:
-                    if cue.end > time_sec:
-                        result = cue
-                    lo = mid + 1
-                else:
-                    hi = mid - 1
-
-            return result
+            # Keep only nearby cues in the render index. Full history serves search/export.
+            key = attrgetter("start")
+            if abs(time_sec-self._center) >= 60:
+                self._center = time_sec
+                left = max(0,bisect_left(self._cues,time_sec-120,key=key)-1)
+                right = bisect_right(self._cues,time_sec+120,key=key)
+                self._window = self._cues[left:right]
+            i = bisect_right(self._window,time_sec,key=key)-1
+            if i>=0 and self._window[i].is_active_at(time_sec):
+                return self._window[i]
+            return None
 
     def get_cues_in_range(
         self, start_sec: float, end_sec: float
@@ -349,6 +379,7 @@ class DsrtFile:
                     if language and language in cue.translation:
                         text = cue.translation[language]
 
+                    text = " ".join([text, *(f"({e})" for e in cue.events)]).strip()
                     f.write(f"{i}\n")
                     f.write(
                         f"{self._format_srt_time(cue.start)} --> "
@@ -362,42 +393,35 @@ class DsrtFile:
     @staticmethod
     def _format_srt_time(seconds: float) -> str:
         """Format seconds to SRT timestamp (HH:MM:SS,mmm)."""
+        seconds = round(seconds, 3)
         hours = int(seconds // 3600)
         minutes = int((seconds % 3600) // 60)
         secs = int(seconds % 60)
-        millis = int((seconds % 1) * 1000)
+        millis = round(seconds * 1000) % 1000
         return f"{hours:02d}:{minutes:02d}:{secs:02d},{millis:03d}"
 
     # ─── Cache path generation ───────────────────────────────────────────
 
     @staticmethod
-    def cache_path_for(media_path: str | Path) -> Path:
-        """Generate a .dsrt cache path for a media file.
-
-        The cache file lives in ~/.astra_player/cache/dsrt/ with a
-        name derived from the media file name and size.
-
-        Args:
-            media_path: Path to the media file.
-
-        Returns:
-            Path to the corresponding .dsrt cache file.
-        """
-        p = Path(media_path)
-        size = p.stat().st_size if p.exists() else 0
-        cache_name = f"{p.stem}_{size}.dsrt"
-        return _DSRT_CACHE_DIR / cache_name
+    def cache_path_for(media_path: str | Path, profile: str = "") -> Path:
+        digest = hashlib.sha256(profile.encode())
+        with Path(media_path).open("rb") as media:
+            for block in iter(lambda: media.read(2**20), b""):
+                digest.update(block)
+        return _DSRT_CACHE_DIR / (digest.hexdigest() + ".dsrt.journal")
 
     # ─── Internal ────────────────────────────────────────────────────────
 
     def _sort_cues(self) -> None:
         """Sort cues by start time."""
+        self._center = -float("inf")
         self._cues.sort(key=lambda c: c.start)
         self._sorted = True
 
     def clear(self) -> None:
         """Remove all cues."""
         with self._lock:
+            self.completed.clear()
             self._cues.clear()
             if self._path and self._path.exists():
                 self._path.unlink()

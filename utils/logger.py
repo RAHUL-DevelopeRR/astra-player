@@ -15,7 +15,6 @@ import sys
 import time
 from functools import wraps
 from logging.handlers import RotatingFileHandler
-from pathlib import Path
 from typing import Any, Callable
 
 from astra_player.utils.config import _LOG_DIR, ensure_directories
@@ -54,7 +53,7 @@ class ColoredFormatter(logging.Formatter):
 _initialized = False
 
 
-def setup_logging(level: int = logging.DEBUG, console: bool = True) -> None:
+def setup_logging(level: int = logging.DEBUG, console: bool = True, filename: str = "astra_player.log") -> None:
     """Initialize the logging subsystem.
 
     Args:
@@ -73,7 +72,7 @@ def setup_logging(level: int = logging.DEBUG, console: bool = True) -> None:
     root.propagate = False
 
     # ── File handler (rotating) ──────────────────────────────────────────
-    log_file = _LOG_DIR / "astra_player.log"
+    log_file = _LOG_DIR / filename
     file_handler = RotatingFileHandler(
         log_file, maxBytes=_MAX_LOG_SIZE, backupCount=_BACKUP_COUNT, encoding="utf-8"
     )

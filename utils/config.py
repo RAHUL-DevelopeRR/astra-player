@@ -42,11 +42,11 @@ def ensure_directories() -> None:
 @dataclass
 class WhisperConfig:
     """Faster-Whisper model configuration."""
-    model_size: str = "base"
+    model_size: str = "tiny.en"
     device: str = "auto"  # "auto", "cpu", "cuda"
     compute_type: str = "int8"
-    language: str | None = None  # None = auto-detect
-    beam_size: int = 5
+    language: str = "en"
+    beam_size: int = 1
     vad_filter: bool = True
     word_timestamps: bool = True
     condition_on_previous_text: bool = False
@@ -55,9 +55,8 @@ class WhisperConfig:
 @dataclass
 class YAMNetConfig:
     """YAMNet audio event detection configuration."""
-    model_url: str = "https://tfhub.dev/google/yamnet/1"
     confidence_threshold: float = 0.3
-    top_k_events: int = 3
+    top_k_events: int = 2
     enabled: bool = True
 
 
@@ -74,9 +73,9 @@ class AudioConfig:
     """Audio processing parameters."""
     sample_rate: int = 16000
     channels: int = 1
-    chunk_duration_sec: float = 5.0
+    chunk_duration_sec: float = 8.0
     lookahead_sec: float = 30.0
-    overlap_sec: float = 0.5
+    overlap_sec: float = 1.0
 
 
 @dataclass
@@ -259,6 +258,7 @@ def get_config() -> AstraConfig:
         ensure_directories()
         _global_config = AstraConfig.load()
         _global_config = apply_env_overrides(_global_config)
+        _global_config.whisper.language = _global_config.whisper.language or "en"
     return _global_config
 
 

@@ -1,0 +1,3 @@
+include requirements.txt
+include VERIFICATION.md
+include scripts/*.py
