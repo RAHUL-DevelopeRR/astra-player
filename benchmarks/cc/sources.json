@@ -1,0 +1,87 @@
+{
+  "arrays": [
+    "https://cs50.harvard.edu/x/2025/shorts/arrays/",
+    "https://cdn.cs50.net/2017/fall/shorts/arrays/arrays-360p.mp4",
+    "https://cdn.cs50.net/2017/fall/shorts/arrays/lang/en/arrays.srt"
+  ],
+  "functions": [
+    "https://cs50.harvard.edu/x/2025/shorts/functions/",
+    "https://cdn.cs50.net/2017/fall/shorts/functions/functions-360p.mp4",
+    "https://cdn.cs50.net/2017/fall/shorts/functions/lang/en/functions.srt"
+  ],
+  "loops": [
+    "https://cs50.harvard.edu/x/2025/shorts/loops/",
+    "https://cdn.cs50.net/2017/fall/shorts/loops/loops-360p.mp4",
+    "https://cdn.cs50.net/2017/fall/shorts/loops/lang/en/loops.srt"
+  ],
+  "mit0001_1": [
+    "https://ocw.mit.edu/courses/6-0001-introduction-to-computer-science-and-programming-in-python-fall-2016/resources/lecture-1-what-is-computation/",
+    "https://archive.org/download/MIT6.0001F16/MIT6_0001F16_Lecture_01_300k.mp4",
+    "https://ocw.mit.edu/courses/6-0001-introduction-to-computer-science-and-programming-in-python-fall-2016/a746f6bc380f5e6d807ffff5f56cd877_nykOeWgQcHM.vtt"
+  ],
+  "mit0001_2": [
+    "https://ocw.mit.edu/courses/6-0001-introduction-to-computer-science-and-programming-in-python-fall-2016/resources/lecture-2-branching-and-iteration/",
+    "https://archive.org/download/MIT6.0001F16/MIT6_0001F16_Lecture_02_300k.mp4",
+    "https://ocw.mit.edu/courses/6-0001-introduction-to-computer-science-and-programming-in-python-fall-2016/8a169eb715615fa0b797f83ff9d20ab8_0jljZRnHwOI.vtt"
+  ],
+  "mit006_1": [
+    "https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-fall-2011/resources/lecture-1-algorithmic-thinking-peak-finding/",
+    "https://archive.org/download/MIT6.006F11/MIT6_006F11_lec01_300k.mp4",
+    "https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-fall-2011/f219ea40335d59aca990a5e0d99cdc6d_HtSuA80QTyo.vtt"
+  ],
+  "mit006_2": [
+    "https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-fall-2011/resources/lecture-2-models-of-computation-document-distance/",
+    "https://archive.org/download/MIT6.006F11/MIT6_006F11_lec02_300k.mp4",
+    "https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-fall-2011/8c0381777059554e9a9d2ff3f7aa7708_Zc54gFhdpLA.vtt"
+  ],
+  "mit06_1": [
+    "https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/resources/lecture-1-the-geometry-of-linear-equations/",
+    "https://archive.org/download/MIT18.06S05_MP4/01.mp4",
+    "https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/d292ec07b3ed5124ae1409dc520e61fe_J7DzL2_Na80.vtt"
+  ],
+  "mit06_2": [
+    "https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/resources/lecture-2-elimination-with-matrices/",
+    "https://archive.org/download/MIT18.06S05_MP4/02.mp4",
+    "https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/916308875ad0523dafbd5b656b8d4887_QVKj3LADCnA.vtt"
+  ],
+  "mit111_1": [
+    "https://ocw.mit.edu/courses/5-111sc-principles-of-chemical-science-fall-2014/pages/unit-i-the-atom/lecture-1/",
+    "https://archive.org/download/MIT5.111F14/MIT5_111F14_L01_300k.mp4",
+    "https://ocw.mit.edu/courses/5-111sc-principles-of-chemical-science-fall-2014/53806302a09d5654b2be51beb4b8dbe4_YkYeYhXUeEE.vtt"
+  ],
+  "mit111_2": [
+    "https://ocw.mit.edu/courses/5-111sc-principles-of-chemical-science-fall-2014/pages/unit-i-the-atom/lecture-2/",
+    "https://archive.org/download/MIT5.111F14/MIT5_111F14_L02_300k.mp4",
+    "https://ocw.mit.edu/courses/5-111sc-principles-of-chemical-science-fall-2014/96f4d4d8c8b25ae784451342fa709f41_ustfXi-mpkI.vtt"
+  ],
+  "mit650_1": [
+    "https://ocw.mit.edu/courses/18-650-statistics-for-applications-fall-2016/resources/lecture-1-introduction-to-statistics/",
+    "https://archive.org/download/MIT18.650F16/MIT18_650F16_lec01_300k.mp4",
+    "https://ocw.mit.edu/courses/18-650-statistics-for-applications-fall-2016/6cefbec234d453f4a24cf03ae325bb53_VPZD_aij8H0.vtt"
+  ],
+  "mit650_2": [
+    "https://ocw.mit.edu/courses/18-650-statistics-for-applications-fall-2016/resources/lecture-2-video/",
+    "https://archive.org/download/MIT18.650F16/MIT18_650F16_lec02_300k.mp4",
+    "https://ocw.mit.edu/courses/18-650-statistics-for-applications-fall-2016/b7ad4f8767f151b694281a5373feeb89_C_W1adH-NVE.vtt"
+  ],
+  "operators": [
+    "https://cs50.harvard.edu/x/2025/shorts/operators/",
+    "https://cdn.cs50.net/2017/fall/shorts/operators/operators-360p.mp4",
+    "https://cdn.cs50.net/2017/fall/shorts/operators/lang/en/operators.srt"
+  ],
+  "pointers": [
+    "https://cs50.harvard.edu/x/2025/shorts/pointers/",
+    "https://cdn.cs50.net/2017/fall/shorts/pointers/pointers-360p.mp4",
+    "https://cdn.cs50.net/2017/fall/shorts/pointers/lang/en/pointers.srt"
+  ],
+  "recursion": [
+    "https://cs50.harvard.edu/x/2025/shorts/recursion/",
+    "https://cdn.cs50.net/2017/fall/shorts/recursion/recursion-360p.mp4",
+    "https://cdn.cs50.net/2017/fall/shorts/recursion/lang/en/recursion.srt"
+  ],
+  "wai": [
+    "https://www.w3.org/WAI/perspective-videos/",
+    "https://media.w3.org/wai/perspective-videos/compilation.mp4",
+    "https://media.w3.org/wai/perspective-videos/compilation.srt"
+  ]
+}

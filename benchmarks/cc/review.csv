@@ -1,0 +1,18 @@
+id,title,result,note
+arrays,Arrays,Match,Contiguous memory locations is readable across both lines.
+functions,Functions,Formatting,Hundreds and thousands appear as 200s and 1000s. The first number can mislead readers.
+loops,Loops,Changed,Astra inserts “that” before “we can draw”.
+mit0001_1,What is computation?,Spelling,Astra joins “All right” into “Alright”.
+mit0001_2,Branching and iteration,Match,The short response appears on its own.
+mit006_1,Algorithmic thinking,Match,The course number survives and the introduction continues into the following phrase.
+mit006_2,Models of computation,Match,The response “Yeah!” is present.
+mit06_1,Geometry of linear equations,Delayed,The syllabus phrase starts at 36.94 s outside the comparison window.
+mit06_2,Elimination with matrices,Match,The equations phrase continues into the next clause.
+mit111_1,Chemical science · lecture 1,Changed,Cathy Drennan appears as “pathy Drennan”.
+mit111_2,Chemical science · lecture 2,Match,The wording matches after ignoring punctuation.
+mit650_1,Introduction to statistics,Match,The reference phrase fits in a three-line caption.
+mit650_2,Statistics · lecture 2,Match,The technical term Poisson is preserved.
+operators,Operators,Changed,Astra renders “in C” as “and see”. The slide shows C code.
+pointers,Pointers,Changed,Astra inserts “causes you” before “causing your program to crash”.
+recursion,Recursion,Match,The full reference phrase appears within a longer wrapped cue.
+wai,Accessibility perspectives,Match,The last words appear in the next cue. A music label accompanies the speech.

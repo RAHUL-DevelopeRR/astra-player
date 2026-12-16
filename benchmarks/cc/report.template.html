@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Astra Player | Caption review</title>
+<style>
+body{background:#f4f6fb;color:#142744;max-width:1050px;margin:5vh auto;padding:0 4%;font:16px/1.55 system-ui}
+h1{font-size:clamp(32px,5vw,56px);line-height:1.1;margin:.4em 0}small,strong,a,b{color:#066966}small{font-weight:bold;text-transform:uppercase;letter-spacing:.09em}
+details,select{background:white;border:1px solid #dae1eb;border-radius:12px;margin:9px 0}select,summary{padding:14px;cursor:pointer;font-weight:600}
+section{display:grid;grid-template-columns:55% 1fr;gap:18px;padding:16px}img{width:100%;border-radius:8px}b{float:right}p{margin:.3em 0 1em}
+@media(max-width:760px){section{display:block}b{display:block;float:none}}
+</style>
+<small>Astra Player / English · tiny.en</small><h1>Caption review</h1>
+<p>$count opening excerpts · $duration seconds · $words reference words</p>
+<h2>$error% word error rate · $timing% timing F1</h2>
+<p>Removing eight repeated MIT introductions gives $body% word error rate. Timing measures speech caption presence in 100 ms intervals. Publisher captions may be edited. Each replay shows one sampled moment. Review notes apply to the published run only.</p>
+<label>Filter videos <select onchange="document.querySelectorAll('details').forEach(d=>d.hidden=!!this.value && d.dataset.source!==this.value)"><option value="">All publishers</option><option>CS50</option><option>MIT</option><option>W3C</option></select></label>
+$cards
+</html>
