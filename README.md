@@ -44,3 +44,7 @@ To try another language, provision a multilingual model with `python scripts/pre
 - [17-video benchmark and reproduction steps](benchmarks/cc/README.md)
 - [Per-video scores](benchmarks/cc/scores.csv) and [manual observations](benchmarks/cc/review.csv)
 - [Standalone interactive report](benchmarks/cc/report.html) with screenshots. Download the raw HTML and open it locally.
+
+## Platform builds
+
+See the [Windows, Linux and Android preview guide](packaging-tools/README.md) for launch instructions, build commands and verification limits.

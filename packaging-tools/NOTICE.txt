@@ -1,0 +1,10 @@
+Astra Player desktop preview
+Windows: extract fully and run AstraPlayer.cmd. Linux: run ./AstraPlayer.
+Portable models include Systran faster-whisper tiny.en (MIT) and Google
+AudioSet YAMNet (Apache 2.0). FFmpeg runs as a separate process. See tools/
+for license and https://ffmpeg.org/download.html for upstream source.
+Build providers: https://www.gyan.dev/ffmpeg/builds/ and https://johnvansickle.com/ffmpeg/
+Qt for Python is provided as replaceable shared libraries (LGPLv3).
+https://www.qt.io/download/opensource and https://www.python.org/
+Build instructions and dependency list at
+https://github.com/RAHUL-DevelopeRR/astra-player/tree/feature/offline-cc

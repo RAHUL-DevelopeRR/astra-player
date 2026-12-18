@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from PySide6.QtCore import QTimer, Qt
+from PySide6.QtCore import QEventLoop, QTimer, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from astra_player.utils import config
@@ -15,12 +15,19 @@ from astra_player.subtitle import dsrt_writer
 from astra_player.ui.main_window import MainWindow
 
 
+def process_events_for(milliseconds):
+    # QTest.qWait can hold the GIL while Qt Multimedia tears down a decoder.
+    loop = QEventLoop()
+    QTimer.singleShot(milliseconds, loop.quit)
+    loop.exec()
+
+
 def wait(condition):
     until = time.monotonic() + 120
     while not condition():
         if time.monotonic() > until:
             raise TimeoutError("Playback or CC timed out")
-        QTest.qWait(30)
+        process_events_for(30)
 
 
 def probe(path, tmp):
@@ -66,7 +73,7 @@ def probe(path, tmp):
             cue = next(q for q in c.dsrt_file.cues if q.text)
             for pos in (p.duration_ms - 300, 500, round(500 * (cue.start + cue.end))):
                 p.seek(pos)
-                QTest.qWait(120)
+                process_events_for(120)
             wait(
                 lambda: (
                     renderer._current_cue is cue

@@ -1,0 +1,9 @@
+https://dl.google.com/android/repository/build-tools_r35_linux.zip
+https://dl.google.com/android/repository/platform-35_r02.zip
+https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip
+https://repo.maven.apache.org/maven2/com/alphacephei/vosk-android/0.3.47/vosk-android-0.3.47.aar
+https://repo.maven.apache.org/maven2/net/java/dev/jna/jna/5.13.0/jna-5.13.0.aar
+https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
+https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip
+https://repo.maven.apache.org/maven2/org/eclipse/jdt/ecj/3.38.0/ecj-3.38.0.jar
+https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz

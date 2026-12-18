@@ -26,7 +26,7 @@ _CONFIG_DIR = Path.home() / ".astra_player"
 _CONFIG_FILE = _CONFIG_DIR / "config.json"
 _CACHE_DIR = _CONFIG_DIR / "cache"
 _DSRT_CACHE_DIR = _CACHE_DIR / "dsrt"
-_MODEL_CACHE_DIR = _CACHE_DIR / "models"
+_MODEL_CACHE_DIR = Path(os.environ.get("ASTRA_MODEL_DIR", _CACHE_DIR / "models"))
 _LOG_DIR = _CONFIG_DIR / "logs"
 
 

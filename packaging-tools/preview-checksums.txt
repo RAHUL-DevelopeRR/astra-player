@@ -1,0 +1,3 @@
+f3af8cabe1cc4893e9b6ecd2a0e1c2a59b4d4829eb6234ba15fa131fc7dc72ce  AstraPlayer-Android-preview.apk
+3a147566c9c53e0c7cebe8c180ce1b3f534c90f1003d29b1a181e1ca4e9dc9b6  AstraPlayer-Windows-x64.zip
+3456fbef467e829782448a84448e0a076433b51790c70a112c9f2dc2d4039ae6  AstraPlayer-Linux-x64.tar.gz
