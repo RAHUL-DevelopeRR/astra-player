@@ -1,0 +1,32 @@
+name: Windows playback diagnostics
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/offline-cc]
+permissions:
+  contents: read
+jobs:
+  playback:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Set up player
+        run: |
+          python -m pip install . PySide6==6.8.3 faster-whisper==1.2.1 psutil
+          choco install ffmpeg -y --no-progress
+      - name: Download model and public CS50 sample
+        run: |
+          python scripts/prepare_models.py
+          python benchmarks/cc/prepare.py clips-test arrays
+      - name: Playback and memory
+        timeout-minutes: 3
+        run: python scripts/profile_player.py clips-test/clips/arrays.mp4
+      - name: Seek and reopen
+        timeout-minutes: 3
+        run: python scripts/check_video.py clips-test/clips/arrays.mp4
