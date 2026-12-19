@@ -766,6 +766,8 @@ class MainWindow(QMainWindow):
 
     def _feed_pipeline(self):
         if self._pipeline.is_active:
+            # Some Qt backends change the track without emitting activeTracksChanged.
+            self._sync_audio_track()
             self._pipeline.feed_position(self._playback.position_sec,self._playback.is_paused)
 
     def _update_subtitle(self) -> None:

@@ -1,6 +1,6 @@
 Astra Player desktop preview
 Windows: extract fully and run AstraPlayer.cmd. Linux: run ./AstraPlayer.
-Portable models include Systran faster-whisper tiny.en (MIT) and Google
+Portable models include Systran faster-whisper tiny.en (also base.en on Windows, MIT) and Google
 AudioSet YAMNet (Apache 2.0). FFmpeg runs as a separate process. See tools/
 for license and https://ffmpeg.org/download.html for upstream source.
 Build providers: https://www.gyan.dev/ffmpeg/builds/ and https://johnvansickle.com/ffmpeg/

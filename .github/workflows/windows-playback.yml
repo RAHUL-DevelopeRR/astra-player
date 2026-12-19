@@ -27,7 +27,7 @@ jobs:
           if ($LASTEXITCODE) { throw "Dependency installation failed" }
           python -m pip install --target build\runtime msvc-runtime==14.51.36231
           Get-ChildItem build\runtime -Recurse -Filter '*.dll' | Copy-Item -Destination C:\Astra -Force
-          Copy-Item scripts\portable.py,scripts\check_video.py,scripts\profile_player.py,packaging-tools\*.cmd C:\Astra
+          Copy-Item scripts\portable.py,scripts\check_video.py,scripts\profile_player.py,scripts\check_tracks.py,packaging-tools\*.cmd C:\Astra
           choco install ffmpeg -y --no-progress
       - name: Download models and public video
         run: |
@@ -36,7 +36,7 @@ jobs:
           python scripts/prepare_models.py --model base.en
           if ($LASTEXITCODE) { throw "Base download failed" }
           Move-Item "$HOME\.astra_player\cache\models" C:\Astra\models
-          python benchmarks/cc/prepare.py clips-test arrays
+          python benchmarks/cc/prepare.py clips-test arrays operators
       - name: Memory and seek stress
         timeout-minutes: 4
         run: |
@@ -48,3 +48,9 @@ jobs:
       - name: Seek and reopen
         timeout-minutes: 3
         run: C:\Astra\AstraPlayer.cmd --check-video clips-test/clips/arrays.mp4
+      - name: Match playback audio during track switches
+        timeout-minutes: 3
+        run: |
+          $env:ASTRA_MODEL_DIR = 'C:\Astra\models'
+          $env:ASTRA_WHISPER_DEVICE = 'cpu'
+          C:\Astra\python.exe C:\Astra\check_tracks.py clips-test/clips
