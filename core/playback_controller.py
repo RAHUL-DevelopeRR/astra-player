@@ -413,4 +413,6 @@ class PlaybackController(QObject):
         self._pending = None
         self._probes.shutdown(wait=False,cancel_futures=True)
         self._player.stop()
+        # stop() alone keeps the media handle open on Windows.
+        self._player.setSource(QUrl())
         logger.info("Playback controller cleaned up")

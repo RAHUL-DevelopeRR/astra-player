@@ -71,6 +71,9 @@ def test_tracks(clips, tmp):
             ).lower()
             print(track, speech, flush=True)
             assert player.activeAudioTrack() == track and expected in speech
+        # Let the current FFmpeg reader release the temporary fixture.
+        c.disable_cc()
+        wait(lambda: not c._busy)
     finally:
         w.close()
         app.quit()
