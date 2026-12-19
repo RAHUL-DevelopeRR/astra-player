@@ -16,18 +16,20 @@ def _serve(config, pipe):
         while True:
             try:
                 media, index = pipe.recv()
-            except (EOFError, BrokenPipeError):
+            except (EOFError, OSError):
                 return
             try:
                 result = analyzer.analyze(media, index)
             except Exception as exc:
                 log.exception("Caption processing failed")
-                pipe.send((False, str(exc)))
+                reply = (False, str(exc))
             else:
-                try:
-                    pipe.send((True, result))
-                except BrokenPipeError:
-                    return
+                reply = (True, result)
+            try:
+                pipe.send(reply)
+            except OSError:
+                # The player closed or cancelled while inference was running.
+                return
     finally:
         pipe.close()
         analyzer.close()
