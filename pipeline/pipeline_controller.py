@@ -90,7 +90,8 @@ class PipelineController(QObject):
         if self.dsrt_file is None:
             profile = repr(
                 (
-                    "cc-v2",
+                    "cc-v3",
+                    media.audio_track,
                     self.config.whisper,
                     self.config.audio.chunk_duration_sec,
                     self.config.audio.overlap_sec,

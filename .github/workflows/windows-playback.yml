@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [feature/offline-cc]
+    paths: ['**.py', 'packaging-tools/**', '.github/workflows/windows-playback.yml']
 permissions:
   contents: read
 jobs:
@@ -16,17 +17,34 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Set up player
+      - name: Assemble portable Python distribution
         run: |
-          python -m pip install . PySide6==6.8.3 faster-whisper==1.2.1 psutil
+          curl.exe -fsSL https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip -o embedded.zip
+          if ((Get-FileHash embedded.zip).Hash -ne '4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3') { throw "Unexpected Python archive" }
+          Expand-Archive embedded.zip -DestinationPath C:\Astra
+          @("python312.zip", ".", "Lib\site-packages", "import site") | Set-Content C:\Astra\python312._pth -Encoding ascii
+          python -m pip install --target C:\Astra\Lib\site-packages . PySide6==6.8.3 faster-whisper==1.2.1 psutil
+          if ($LASTEXITCODE) { throw "Dependency installation failed" }
+          python -m pip install --target build\runtime msvc-runtime==14.51.36231
+          Get-ChildItem build\runtime -Recurse -Filter '*.dll' | Copy-Item -Destination C:\Astra -Force
+          Copy-Item scripts\portable.py,scripts\check_video.py,scripts\profile_player.py,packaging-tools\*.cmd C:\Astra
           choco install ffmpeg -y --no-progress
-      - name: Download model and public CS50 sample
+      - name: Download models and public video
         run: |
           python scripts/prepare_models.py
+          if ($LASTEXITCODE) { throw "Tiny download failed" }
+          python scripts/prepare_models.py --model base.en
+          if ($LASTEXITCODE) { throw "Base download failed" }
+          Move-Item "$HOME\.astra_player\cache\models" C:\Astra\models
           python benchmarks/cc/prepare.py clips-test arrays
-      - name: Playback and memory
-        timeout-minutes: 3
-        run: python scripts/profile_player.py clips-test/clips/arrays.mp4
+      - name: Memory and seek stress
+        timeout-minutes: 4
+        run: |
+          foreach ($name in 'AstraPlayer','AstraPlayer-Accuracy','AstraPlayer-Safe') {
+            Write-Host $name
+            & "C:\Astra\$name.cmd" --profile-video clips-test/clips/arrays.mp4
+            if ($LASTEXITCODE) { throw "$name failed" }
+          }
       - name: Seek and reopen
         timeout-minutes: 3
-        run: python scripts/check_video.py clips-test/clips/arrays.mp4
+        run: C:\Astra\AstraPlayer.cmd --check-video clips-test/clips/arrays.mp4

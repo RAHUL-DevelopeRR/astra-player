@@ -87,7 +87,7 @@ class CaptionAnalyzer:
         right = min(media.duration_sec, end + audio.overlap_sec)
         path = str(media.file_path)
         t = perf_counter()
-        wave = extract_audio_segment(path, left, right - left)
+        wave = extract_audio_segment(path, left, right - left, audio_track=media.audio_track)
         chunk = AudioChunk(index, left, right, wave, 16000, path)
         future = None
         if self.config.yamnet.enabled:

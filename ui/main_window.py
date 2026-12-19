@@ -33,6 +33,7 @@ Layout:
 from __future__ import annotations
 from typing import Any
 
+from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer
@@ -288,13 +289,20 @@ class PlaybackControls(QWidget):
         self._seek_slider.setRange(0, duration_ms)
 
     def _on_seek(self, position_ms: int) -> None:
-        self._playback.seek(position_ms)
+        # Rebuilding the decoder for every mouse movement can stall the UI.
+        if self._is_seeking:
+            self._time_label.setText(
+                f"{_format_time(position_ms)} / {_format_time(self._playback.duration_ms)}"
+            )
+        else:
+            self._playback.seek(position_ms)
 
     def _on_seek_start(self) -> None:
         self._is_seeking = True
 
     def _on_seek_end(self) -> None:
         self._is_seeking = False
+        self._playback.seek(self._seek_slider.sliderPosition())
 
     def _on_speed_changed(self, text: str) -> None:
         try:
@@ -589,6 +597,7 @@ class MainWindow(QMainWindow):
         )
 
         self._playback.seeked.connect(self._pipeline.on_seek)
+        self._playback.player.activeTracksChanged.connect(self._sync_audio_track)
         self._controls.cc.toggled.connect(self._toggle_cc)
         # Pipeline signals
         self._pipeline.subtitle_ready.connect(self._on_subtitle_ready)
@@ -712,8 +721,24 @@ class MainWindow(QMainWindow):
             self._stop_pipeline()
         self._status_label.setText(f"AI error: {message}")
 
+    def _sync_audio_track(self):
+        media = self._pipeline.media
+        track = self._playback.player.activeAudioTrack()
+        if media is None or track < 0 or track == media.audio_track:
+            return
+        resume = self._pipeline.is_active
+        self._sidebar.clear_all()
+        self._timeline.set_duration(media.duration_sec)
+        # Replace rather than mutate. In-flight work must retain its track and epoch.
+        self._pipeline.initialize_for_media(replace(media, audio_track=track))
+        self._sidebar.set_search_engine(self._pipeline.search_engine)
+        self._update_subtitle()
+        if resume:
+            self._pipeline.enable_cc(self._playback.position_sec, self._playback.is_paused)
+
     def _toggle_cc(self, enabled):
         if enabled:
+            self._sync_audio_track()
             self._pipeline.enable_cc(self._playback.position_sec,self._playback.is_paused)
             if not self._pipeline.is_active:
                 return

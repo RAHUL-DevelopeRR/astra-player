@@ -405,9 +405,15 @@ class DsrtFile:
     @staticmethod
     def cache_path_for(media_path: str | Path, profile: str = "") -> Path:
         digest = hashlib.sha256(profile.encode())
-        with Path(media_path).open("rb") as media:
-            for block in iter(lambda: media.read(2**20), b""):
-                digest.update(block)
+        # Do not scan multi-GB movies before the first subtitle can appear.
+        path = Path(media_path).resolve()
+        stat = path.stat()
+        digest.update(repr((str(path), stat.st_size, stat.st_mtime_ns)).encode("utf8"))
+        size = 256 * 1024
+        with path.open("rb") as media:
+            for pos in sorted({0, max(0, (stat.st_size-size)//2), max(0, stat.st_size-size)}):
+                media.seek(pos)
+                digest.update(media.read(size))
         return _DSRT_CACHE_DIR / (digest.hexdigest() + ".dsrt.journal")
 
     # ─── Internal ────────────────────────────────────────────────────────

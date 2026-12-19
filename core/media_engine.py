@@ -95,6 +95,8 @@ class MediaInfo:
     duration_sec: float
     bitrate: int
     streams: list[StreamInfo] = field(default_factory=list)
+    # Zero-based audio ordinal, matching Qt activeAudioTrack (not a global stream ID).
+    audio_track: int = 0
 
     @property
     def has_video(self) -> bool:
@@ -148,7 +150,7 @@ def probe_media(file_path: str | Path) -> MediaInfo:
 
     with PerfTimer("ffprobe"):
         result = subprocess.run(
-            cmd, capture_output=True, text=True, timeout=30
+            cmd, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30
         )
 
     if result.returncode != 0:
@@ -199,6 +201,7 @@ def extract_audio_segment(
     duration_sec: float,
     sample_rate: int = 16000,
     channels: int = 1,
+    audio_track: int = 0,
 ) -> np.ndarray:
     """Extract a raw PCM audio segment from a media file.
 
@@ -210,6 +213,7 @@ def extract_audio_segment(
         start_sec: Start time in seconds.
         duration_sec: Duration to extract in seconds.
         sample_rate: Target sample rate (default 16kHz for Whisper).
+        audio_track: Zero-based audio track to transcribe.
         channels: Number of channels (default mono).
 
     Returns:
@@ -222,6 +226,7 @@ def extract_audio_segment(
         "-ss", str(start_sec),
         "-t", str(duration_sec),
         "-i", str(file_path),
+        "-map", f"0:a:{audio_track}",
         "-vn",                           # no video
         "-acodec", "pcm_s16le",          # 16-bit PCM
         "-ar", str(sample_rate),         # resample
@@ -233,7 +238,7 @@ def extract_audio_segment(
 
     with PerfTimer(f"extract_audio [{start_sec:.1f}s +{duration_sec:.1f}s]"):
         result = subprocess.run(
-            cmd, capture_output=True, timeout=60
+            cmd, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), capture_output=True, timeout=60
         )
 
     if result.returncode != 0:
@@ -295,7 +300,7 @@ def detect_scenes(
 
     with PerfTimer("scene_detection"):
         result = subprocess.run(
-            cmd, capture_output=True, text=True, timeout=300
+            cmd, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300
         )
 
     scenes: list[SceneBoundary] = []
@@ -326,6 +331,7 @@ def export_full_audio(
     output_path: str | Path,
     sample_rate: int = 16000,
     channels: int = 1,
+    audio_track: int = 0,
 ) -> Path:
     """Export the complete audio track to a WAV file.
 
@@ -333,6 +339,7 @@ def export_full_audio(
         file_path: Source media file.
         output_path: Destination WAV file.
         sample_rate: Target sample rate.
+        audio_track: Zero-based audio track to transcribe.
         channels: Number of channels.
 
     Returns:
@@ -344,6 +351,7 @@ def export_full_audio(
     cmd = [
         ffmpeg,
         "-i", str(file_path),
+        "-map", f"0:a:{audio_track}",
         "-vn",
         "-acodec", "pcm_s16le",
         "-ar", str(sample_rate),
@@ -353,7 +361,7 @@ def export_full_audio(
     ]
 
     with PerfTimer("export_full_audio"):
-        result = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+        result = subprocess.run(cmd, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), capture_output=True, text=True, timeout=600)
 
     if result.returncode != 0:
         raise RuntimeError(f"Audio export failed: {result.stderr.strip()}")

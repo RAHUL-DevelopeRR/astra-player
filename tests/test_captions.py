@@ -181,3 +181,48 @@ def test_model_error_can_retry(controller, monkeypatch):
     assert not c.is_active and not c.dsrt_file.completed
     c.enable_cc()
     until(lambda: c.get_active_subtitle(0.5))
+
+
+def test_audio_track_is_part_of_cache_key(controller):
+    from dataclasses import replace
+
+    c = controller
+    c.enable_cc()
+    until(lambda: c.dsrt_file is not None and len(c.dsrt_file.completed) == 3)
+    original = c.dsrt_file._path
+    c.initialize_for_media(replace(c.media, audio_track=1))
+    c.enable_cc()
+    until(lambda: c.dsrt_file is not None)
+    assert c.dsrt_file._path != original
+
+
+def test_map_selected_audio_track(monkeypatch):
+    from astra_player.core import media_engine
+    from types import SimpleNamespace
+
+    def fake_run(cmd, **kwargs):
+        assert cmd[cmd.index("-map") + 1] == "0:a:1"
+        return SimpleNamespace(returncode=0, stdout=b"\0\0")
+
+    monkeypatch.setattr(media_engine, "_find_ffmpeg", lambda: "ffmpeg")
+    monkeypatch.setattr(media_engine.subprocess, "run", fake_run)
+    media_engine.extract_audio_segment("dual.mkv", 0, 8, audio_track=1)
+
+
+def test_sidecar_timeout_and_crash_are_recoverable():
+    from astra_player.pipeline.sidecar import LocalInference
+
+    c = LocalInference(AstraConfig(), timeout=0)
+    try:
+        with pytest.raises(TimeoutError):
+            c.analyze(None, 0)
+        assert c._worker is None
+        process, _ = c._start()
+        process.kill()
+        process.join(timeout=5)
+        c.timeout = 5
+        with pytest.raises(RuntimeError, match="worker stopped"):
+            c.analyze(None, 0)
+        assert c._worker is None
+    finally:
+        c.close()
